@@ -37,8 +37,8 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <lucene.version>10.5.0</lucene.version>
-        <jackson.version>2.22.3</jackson.version>
+        <lucene.version>10.6.1</lucene.version>
+        <jackson.version>2.23.0</jackson.version>
         <commons-csv.version>1.14.1</commons-csv.version>
         <junit.version>6.0.3</junit.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
@@ -84,7 +84,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.0</version>
+                <version>3.6.2</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
