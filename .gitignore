@@ -1,0 +1,7 @@
+target/
+out/
+*.tsv
+*.zip
+dictionary-index-data/
+.idea/
+*.iml
