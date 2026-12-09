@@ -40,9 +40,23 @@
         <lucene.version>10.6.1</lucene.version>
         <jackson.version>2.23.0</jackson.version>
         <commons-csv.version>1.14.1</commons-csv.version>
+        <commons-codec.version>1.23.0</commons-codec.version>
         <junit.version>6.1.3</junit.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Override the transitive commons-codec of commons-csv (1.19.0), which is
+                 affected by CVE-2026-119078 (fixed in 1.23.0). Remove once commons-csv
+                 depends on a fixed version. -->
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>${commons-codec.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
