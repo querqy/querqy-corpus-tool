@@ -5,3 +5,4 @@ out/
 dictionary-index-data/
 .idea/
 *.iml
+.mcp.json
