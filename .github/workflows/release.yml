@@ -1,0 +1,110 @@
+name: Release
+
+# Manually triggered: Actions -> Release -> Run workflow. See RELEASING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Version to release, e.g. 1.0 (the pom must currently be at <version>-SNAPSHOT)'
+        required: true
+        type: string
+      next_version:
+        description: 'Next development version, e.g. 1.1-SNAPSHOT (default: minor + 1)'
+        required: false
+        type: string
+      draft:
+        description: 'Create the GitHub release as a draft, so that the notes can be reviewed before publishing'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSIONS_PLUGIN: org.codehaus.mojo:versions-maven-plugin:2.26.0
+  RELEASE_VERSION: ${{ inputs.release_version }}
+  NEXT_VERSION: ${{ inputs.next_version }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Select JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+          cache: 'maven'
+
+      - name: Validate versions
+        run: |
+          if ! [[ "$RELEASE_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::release_version '$RELEASE_VERSION' must look like 1.0 or 1.0.1"; exit 1
+          fi
+
+          if [ -z "$NEXT_VERSION" ]; then
+            # Increment the second version component: 1.0 -> 1.1-SNAPSHOT, 1.4.2 -> 1.5-SNAPSHOT
+            major="${RELEASE_VERSION%%.*}"
+            rest="${RELEASE_VERSION#*.}"
+            minor="${rest%%.*}"
+            NEXT_VERSION="${major}.$((minor + 1))-SNAPSHOT"
+          fi
+          if [[ "$NEXT_VERSION" != *-SNAPSHOT ]]; then
+            echo "::error::next_version '$NEXT_VERSION' must end in -SNAPSHOT"; exit 1
+          fi
+          echo "NEXT_VERSION=$NEXT_VERSION" >> "$GITHUB_ENV"
+
+          current="$(mvn --batch-mode --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
+          if [ "$current" != "${RELEASE_VERSION}-SNAPSHOT" ]; then
+            echo "::error::pom.xml is at '$current', expected '${RELEASE_VERSION}-SNAPSHOT'"; exit 1
+          fi
+
+          if git rev-parse --verify --quiet "refs/tags/v${RELEASE_VERSION}" >/dev/null; then
+            echo "::error::Tag v${RELEASE_VERSION} already exists"; exit 1
+          fi
+
+          echo "Releasing ${RELEASE_VERSION}, next development version ${NEXT_VERSION}"
+
+      - name: Set release version
+        run: mvn --batch-mode "$VERSIONS_PLUGIN:set" -DnewVersion="$RELEASE_VERSION" -DgenerateBackupPoms=false
+
+      # Runs the license header check (validate), the tests and builds the fat jar
+      - name: Build
+        run: mvn --batch-mode verify
+
+      - name: Commit and tag release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release ${RELEASE_VERSION}"
+          git tag -a "v${RELEASE_VERSION}" -m "Release ${RELEASE_VERSION}"
+
+      - name: Set next development version
+        run: |
+          mvn --batch-mode "$VERSIONS_PLUGIN:set" -DnewVersion="$NEXT_VERSION" -DgenerateBackupPoms=false
+          git commit -am "Prepare next development iteration ${NEXT_VERSION}"
+
+      # Atomic: either both the branch and the tag are pushed or neither (e.g. if main has moved on)
+      - name: Push
+        run: git push --atomic origin HEAD:main "v${RELEASE_VERSION}"
+
+      # Only the fat jar is attached (not target/original-*.jar). GitHub adds the source archives on its own.
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          args=(--verify-tag --title "${RELEASE_VERSION}" --generate-notes)
+          if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
+          gh release create "v${RELEASE_VERSION}" "target/querqy-corpus-tool-${RELEASE_VERSION}.jar" "${args[@]}"
