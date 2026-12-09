@@ -26,7 +26,7 @@ Requires Java 21 and Maven.
 mvn package
 ```
 
-Produces `target/querqy-corpus-tool-1.0-SNAPSHOT.jar` (fat jar, no separate
+Produces `target/querqy-corpus-tool-<VERSION>.jar` (fat jar, no separate
 classpath needed).
 
 ---
@@ -34,7 +34,7 @@ classpath needed).
 ## Usage
 
 ```
-java -jar target/querqy-corpus-tool-1.0-SNAPSHOT.jar \
+java -jar target/querqy-corpus-tool-<VERSION>.jar \
   --input <file> \
   --fields <field,...> \
   --output <dir> \
